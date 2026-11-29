@@ -14,6 +14,7 @@ use CodeIgniter\Router\RouteCollection;
  *     \Webweaver\Core\Routes::google($routes);
  *     \Webweaver\Core\Routes::account($routes);
  *     \Webweaver\Core\Routes::files($routes);
+ *     \Webweaver\Core\Routes::premium($routes);
  *     \Webweaver\Core\Routes::system($routes);
  *     // the app's own routes …
  * });
@@ -68,6 +69,19 @@ final class Routes
     public static function files(RouteCollection $routes): void
     {
         $routes->get('files/(:segment)', self::FILES . 'show/$1', ['filter' => 'throttle:600,60,files']);
+    }
+
+    /**
+     * Premium: `GET /premium`, `POST /premium/trial`, `POST /premium/apple`, `POST /premium/google`. [controller]: the
+     * app's subclass of PremiumController when it adds its own fields.
+     */
+    public static function premium(RouteCollection $routes, string $controller = '\\Webweaver\\Core\\Controllers\\PremiumController'): void
+    {
+        $c = $controller . '::';
+        $routes->get('premium', $c . 'show', ['filter' => ['bearerAuth', 'throttle:60,60']]);
+        $routes->post('premium/trial', $c . 'startTrial', ['filter' => ['bearerAuth', 'verified', 'throttle:10,60']]);
+        $routes->post('premium/apple', $c . 'apple', ['filter' => ['bearerAuth', 'throttle:10,60']]);
+        $routes->post('premium/google', $c . 'google', ['filter' => ['bearerAuth', 'throttle:10,60']]);
     }
 
     /** `GET /version` (public) and `POST /system/migrate` (migrate secret). */

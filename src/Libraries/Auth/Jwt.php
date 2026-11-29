@@ -57,6 +57,34 @@ final class Jwt
         return $input . '.' . self::base64UrlEncode(self::derToRaw($der, 32));
     }
 
+    /** A compact RS256 token signed with the RSA private key [pem] (a Google service account's key). */
+    public static function signRs256(array $header, array $claims, string $pem): string
+    {
+        $input = self::base64UrlEncode((string) json_encode($header + ['alg' => 'RS256', 'typ' => 'JWT'], JSON_UNESCAPED_SLASHES))
+            . '.' . self::base64UrlEncode((string) json_encode($claims, JSON_UNESCAPED_SLASHES));
+        $key = openssl_pkey_get_private($pem);
+        if ($key === false || ! openssl_sign($input, $signature, $key, OPENSSL_ALGO_SHA256)) {
+            throw new \RuntimeException('Could not sign with the RS256 key.');
+        }
+
+        return $input . '.' . self::base64UrlEncode($signature);
+    }
+
+    /** JWT's fixed-length r ‖ s as openssl's DER signature (to check an ES256 signature). */
+    public static function rawToDer(string $raw): string
+    {
+        $parts = '';
+        foreach (str_split($raw, intdiv(strlen($raw), 2)) as $int) {
+            $int = ltrim($int, "\x00");
+            if ($int === '' || ord($int[0]) & 0x80) {
+                $int = "\x00" . $int;
+            }
+            $parts .= "\x02" . chr(strlen($int)) . $int;
+        }
+
+        return "\x30" . chr(strlen($parts)) . $parts;
+    }
+
     public static function base64UrlEncode(string $data): string
     {
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');

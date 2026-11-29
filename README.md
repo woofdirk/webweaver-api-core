@@ -31,7 +31,9 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 | Private files: stored outside the web folder under the file's UUID, one row each (owner, type, size, SHA-256); upload checks (JPEG by its header, 5 MB, announced SHA-256); signed links `GET /files/{id}?exp&sig` without a token, valid 1 h, ETag/304; removed with the account | ✅ | `Libraries/Files/FileStore`, `FileUpload`, `Controllers/FileController` |
 | Sync: writes that are safe to resend (create or replace by the phone's id, the newest `editedAt` wins, older edits answered `stale`, deleted ids `gone`, other accounts' ids `id_taken`); deletes that remove the row and leave a marker; the changes feed with an exact cursor, pages and a 2 s settle time; ETags; edit times with a clamp for phone clocks far ahead | ✅ | `Libraries/Sync/` (`SyncTable`, `ChangeFeed`, `SyncColumns`, `EditTime`, `Etag`) |
 | Nightly cleanup: delete markers after 180 days, old sign-in attempts, ended sessions | ✅ | `php spark webweaver:cleanup` |
-| Premium: App Store and Google Play subscriptions, trial month | 🔜 | |
+| Premium: StoreKit 2 transactions checked on the server (chain up to the pinned Apple Root CA - G3, Apple's certificate markers, ES256), Google Play purchases checked and acknowledged with a service account, one subscription per account, the trial month once per account, `GET /premium` | ✅ | `Libraries/Premium/` (`AppleTransaction`, `GooglePlay`, `Premium`), `Controllers/PremiumController` |
+| Daily limits per account (Cask & Label: 30 AI scans), in Brussels days, race-safe, with give-back | ✅ | `Libraries/Premium/DailyQuota` |
+| Asking Apple and Google again by themselves (App Store Server Notifications, Real-time Developer Notifications) | 🔜 | until then the apps send renewals when they start |
 | Nightly backup command, test helpers for apps (two-group fixtures, contract check, route-guard test) | 🔜 | |
 
 ## Using it in an app
@@ -49,6 +51,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
        \Webweaver\Core\Routes::google($routes);
        \Webweaver\Core\Routes::account($routes);
        \Webweaver\Core\Routes::files($routes);
+       \Webweaver\Core\Routes::premium($routes);   // or with the app's own PremiumController subclass
        \Webweaver\Core\Routes::system($routes);
        // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
    });
@@ -60,10 +63,13 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
    `.env` (`webweavercore.sessionIdleDays = 180`). In `Config\App`: `supportedLocales = ['en', 'nl']`.
    Sign in with Apple: `appleAudiences` (the bundle ids), `appleTeamId` and `appleKeyId` (for revoking). Sign in with
    Google: `googleAudiences` (the **web** client id the Android app passes to Credential Manager as `serverClientId`).
+   Premium: `premiumProducts` (`['apple' => [...], 'google' => [...]]`), `googlePackageName`, `trialDays`,
+   `premiumTimezone`.
 4. **`.env`** (copied with `scp`, never over FTP, never in git): `AUTH_PASSWORD_PEPPER` (long and random, never to
    change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP), and
    `APPLE_SIGNIN_KEY_FILE`: the path of the Sign in with Apple key (.p8, made by the team's Account Holder), outside
-   the web folder, and `FILES_SIGNING_KEY` (long and random) for the file links. Config `filesPath`: the folder for
+   the web folder, `FILES_SIGNING_KEY` (long and random) for the file links, and `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`:
+   the JSON key of the Google Cloud service account that has access to the app in Play Console. Config `filesPath`: the folder for
    files, outside the web folder and included in the nightly backup.
 5. **Migrations:** the core's tables are in its own namespace. `POST /system/migrate` (or `php spark migrate --all`)
    runs the core's and the app's.
@@ -84,7 +90,8 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 
 `users` (internal number + `public_id` UUID; email and password optional for Apple and Google accounts),
 `user_identities` (Apple or Google `sub` per account), `auth_tokens`, `login_attempts`, `login_locks`, `auth_codes`,
-`account_deletions` (one job per deleted account; once finished, only counts stay), `files`, `sync_tombstones`.
+`account_deletions` (one job per deleted account; once finished, only counts stay), `files`, `sync_tombstones`,
+`subscriptions`, `premium_trials`, `usage_counters`.
 Shapes as WoofPilot's, so WoofPilot can move onto the core later.
 
 ## Tests
@@ -97,7 +104,8 @@ docker compose run --rm app vendor/bin/phpunit
 ```
 
 The tests run on CodeIgniter's own app folder in `vendor/`, with the core's routes under `/v1`. Sign-in tests use
-keys they make themselves (`tests/Support/TestKeys`) and fake HTTP: they never call Apple or Google. Each test starts from
+keys they make themselves (`tests/Support/TestKeys`), a certificate chain shaped like Apple's for StoreKit
+(`tests/Support/AppleChain`) and fake HTTP: they never call Apple or Google. Each test starts from
 empty tables; the migrations run once per run. Rate limits are off in tests, except in a test that turns them on
 (`throttleInTests`).
 

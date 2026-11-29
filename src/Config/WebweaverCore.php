@@ -104,6 +104,22 @@ class WebweaverCore extends BaseConfig
     public int $tombstoneDays = 180;
     public int $settleSeconds = 2;
 
+    // Premium (Cask & Label spec 02 §8). Product ids per store, the trial's length, and the time zone of "a day" for
+    // daily limits. Android: the package name for the Play Developer API; its service account key file is
+    // GOOGLE_PLAY_SERVICE_ACCOUNT_FILE in .env.
+    /** @var array{apple?: list<string>, google?: list<string>} */
+    public array $premiumProducts   = [];
+    public int $trialDays           = 30;
+    public string $premiumTimezone  = 'Europe/Brussels';
+    public string $googlePackageName = '';
+
+    /**
+     * Only for tests: other roots for StoreKit transactions than Apple's own. Null in every app.
+     *
+     * @var list<string>|null
+     */
+    public ?array $appleRootFingerprints = null;
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 

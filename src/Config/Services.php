@@ -9,6 +9,7 @@ use Webweaver\Core\Libraries\Auth\CurrentUser;
 use Webweaver\Core\Libraries\Mail\MailSender;
 use Webweaver\Core\Libraries\Mail\MemoryMailSender;
 use Webweaver\Core\Libraries\Mail\SmtpMailSender;
+use Webweaver\Core\Libraries\Premium\GooglePlay;
 
 /** The core's services, found by CodeIgniter's module discovery: `service('currentUser')`, `service('mailSender')`. */
 class Services extends BaseService
@@ -51,5 +52,15 @@ class Services extends BaseService
         }
 
         return new AppleRevoker();
+    }
+
+    /** The Google Play Developer API; tests inject one with a fake HTTP client. */
+    public static function googlePlay(bool $getShared = true): GooglePlay
+    {
+        if ($getShared) {
+            return static::getSharedInstance('googlePlay');
+        }
+
+        return new GooglePlay();
     }
 }
