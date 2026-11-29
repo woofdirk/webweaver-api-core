@@ -13,6 +13,7 @@ use CodeIgniter\Router\RouteCollection;
  *     \Webweaver\Core\Routes::apple($routes);
  *     \Webweaver\Core\Routes::google($routes);
  *     \Webweaver\Core\Routes::account($routes);
+ *     \Webweaver\Core\Routes::files($routes);
  *     \Webweaver\Core\Routes::system($routes);
  *     // the app's own routes …
  * });
@@ -26,6 +27,7 @@ final class Routes
     private const APPLE = '\Webweaver\Core\Controllers\AppleController::';
     private const GOOGLE = '\Webweaver\Core\Controllers\GoogleController::';
     private const ACCOUNT = '\Webweaver\Core\Controllers\AccountController::';
+    private const FILES = '\Webweaver\Core\Controllers\FileController::';
     private const SYSTEM = '\Webweaver\Core\Controllers\SystemController::';
 
     /** Email and password. Limits as WoofPilot (spec 09). */
@@ -57,6 +59,15 @@ final class Routes
     public static function account(RouteCollection $routes): void
     {
         $routes->delete('account', self::ACCOUNT . 'delete', ['filter' => ['bearerAuth', 'throttle:5,60']]);
+    }
+
+    /**
+     * `GET /files/{id}?exp=&sig=`: files through signed links, no bearer token. Generous per address (a journal loads
+     * many photos), and the path must match `WebweaverCore::$filesRoute`.
+     */
+    public static function files(RouteCollection $routes): void
+    {
+        $routes->get('files/(:segment)', self::FILES . 'show/$1', ['filter' => 'throttle:600,60,files']);
     }
 
     /** `GET /version` (public) and `POST /system/migrate` (migrate secret). */

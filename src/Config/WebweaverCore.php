@@ -88,6 +88,17 @@ class WebweaverCore extends BaseConfig
     public int $deletionBatchRows      = 1000;
     public int $deletionSlowHours      = 24;
 
+    // Private files (FileStore). The folder must be outside the web folder; empty = WRITEPATH/files. The signing key
+    // for links is FILES_SIGNING_KEY in .env.
+    public string $filesPath       = '';
+    public int $fileMaxBytes       = 5_242_880;
+    public int $fileLinkSeconds    = 3600;
+    /** Where the app serves `GET …/files/{id}`, after its baseURL (as in its Routes.php). */
+    public string $filesRoute      = 'v1/files';
+
+    /** @var list<string> content types accepted, by the file's content */
+    public array $fileTypes = ['image/jpeg'];
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 

@@ -36,5 +36,6 @@
         <!-- Test-only secrets. -->
         <env name="AUTH_PASSWORD_PEPPER" value="test-pepper-not-secret"/>
         <env name="SYSTEM_MIGRATE_TOKEN" value="test-migrate-secret"/>
+        <env name="FILES_SIGNING_KEY" value="test-files-signing-key"/>
     </php>
 </phpunit>

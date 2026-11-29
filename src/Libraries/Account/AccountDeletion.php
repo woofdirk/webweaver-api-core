@@ -4,6 +4,7 @@ namespace Webweaver\Core\Libraries\Account;
 
 use CodeIgniter\Database\BaseConnection;
 use Webweaver\Core\Config\WebweaverCore;
+use Webweaver\Core\Libraries\Files\FileStore;
 use Webweaver\Core\Libraries\Mail\AccountMail;
 
 /**
@@ -129,7 +130,7 @@ class AccountDeletion
         return true;
     }
 
-    /** One batch: the app's erasers in order, then the core's tables, the `users` row last; null when nothing is left. */
+    /** One batch: the app's erasers in order, the account's files, the core's tables, the `users` row last; null when done. */
     private function nextBatch(int $userId, string $publicId): ?int
     {
         foreach ($this->config->accountDataErasers as $class) {
@@ -140,6 +141,10 @@ class AccountDeletion
             if (($rows = $eraser->eraseBatch($userId, $publicId, $this->config->deletionBatchRows)) > 0) {
                 return $rows;
             }
+        }
+        // The account's files: from disk and their rows, before the account row (the `files` foreign key won't cascade).
+        if (($files = (new FileStore())->deleteUserBatch($userId, $this->config->deletionBatchRows)) > 0) {
+            return $files;
         }
         foreach (self::CORE_TABLES as $table) {
             $this->db->table($table)->delete(['user_id' => $userId], $this->config->deletionBatchRows);

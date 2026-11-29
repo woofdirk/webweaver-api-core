@@ -42,6 +42,7 @@ abstract class CoreTestCase extends CIUnitTestCase
         $routes->group('v1', static function ($routes): void {
             Routes::auth($routes);
             Routes::account($routes);
+            Routes::files($routes);
             Routes::system($routes);
         });
         $this->routes = $routes;

@@ -28,7 +28,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 | Sign in with Google: ID token checked against Google's keys (both issuer forms, audience = the web client id used as `serverClientId`, expiry, nonce), account found by Google's `sub` | ✅ | `Controllers/GoogleController`, `Libraries/Auth/GoogleSignIn` |
 | `DELETE /account`: proof by password or a fresh Apple/Google sign-in; at once: sessions end, email and Apple/Google links go, a job is queued; then in batches (2 s in the request, the rest from the cron): the app's data through its erasers, the core's tables, the account row; "deleted" mail to a confirmed address; alert for a job late after 24 h | ✅ | `Controllers/AccountController`, `Libraries/Account/`, `php spark webweaver:deletions` |
 | Deleting an account from a web page (for people without the app) | 🔜 if an app needs it (WoofPilot has one) | |
-| Private files with signed links (from WoofPilot's `ClipStore`) | 🔜 | |
+| Private files: stored outside the web folder under the file's UUID, one row each (owner, type, size, SHA-256); upload checks (JPEG by its header, 5 MB, announced SHA-256); signed links `GET /files/{id}?exp&sig` without a token, valid 1 h, ETag/304; removed with the account | ✅ | `Libraries/Files/FileStore`, `FileUpload`, `Controllers/FileController` |
 | Sync helpers: create or update by id, `editedAt` ordering, delete markers, changes since, ETags | 🔜 | |
 | Premium: App Store and Google Play subscriptions, trial month | 🔜 | |
 | Nightly backup command, test helpers for apps (two-group fixtures, contract check, route-guard test) | 🔜 | |
@@ -47,6 +47,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
        \Webweaver\Core\Routes::apple($routes);
        \Webweaver\Core\Routes::google($routes);
        \Webweaver\Core\Routes::account($routes);
+       \Webweaver\Core\Routes::files($routes);
        \Webweaver\Core\Routes::system($routes);
        // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
    });
@@ -61,22 +62,25 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 4. **`.env`** (copied with `scp`, never over FTP, never in git): `AUTH_PASSWORD_PEPPER` (long and random, never to
    change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP), and
    `APPLE_SIGNIN_KEY_FILE`: the path of the Sign in with Apple key (.p8, made by the team's Account Holder), outside
-   the web folder.
+   the web folder, and `FILES_SIGNING_KEY` (long and random) for the file links. Config `filesPath`: the folder for
+   files, outside the web folder and included in the nightly backup.
 5. **Migrations:** the core's tables are in its own namespace. `POST /system/migrate` (or `php spark migrate --all`)
    runs the core's and the app's.
-6. **Deleting accounts:** the app lists its own data in `accountDataErasers`: classes implementing
+6. **Files:** the app's upload route checks its own rights, then `FileUpload::check()` and `FileStore::put()`;
+   answers carry `FileStore::signedUrl()`. Who may see a file is decided when the link is handed out.
+7. **Deleting accounts:** the app lists its own data in `accountDataErasers`: classes implementing
    `Libraries\Account\AccountDataEraser`, which delete one batch per call (deepest data first) and apply the app's
    rules as they go. The host's crontab runs `php spark webweaver:deletions` every 5 minutes.
-7. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
+8. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
    merges the files.
-8. **Controllers** of the app extend `Webweaver\Core\Controllers\ApiController` (`input()`, `json()`, `fail()`,
+9. **Controllers** of the app extend `Webweaver\Core\Controllers\ApiController` (`input()`, `json()`, `fail()`,
    `invalid()`), and read the caller from `service('currentUser')`.
 
 ## Tables
 
 `users` (internal number + `public_id` UUID; email and password optional for Apple and Google accounts),
 `user_identities` (Apple or Google `sub` per account), `auth_tokens`, `login_attempts`, `login_locks`, `auth_codes`,
-`account_deletions` (one job per deleted account; once finished, only counts stay).
+`account_deletions` (one job per deleted account; once finished, only counts stay), `files`.
 Shapes as WoofPilot's, so WoofPilot can move onto the core later.
 
 ## Tests
