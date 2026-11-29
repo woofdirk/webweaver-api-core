@@ -52,6 +52,18 @@ class WebweaverCore extends BaseConfig
     public int $codeMaxAttempts  = 5;
     public int $codeSendsPerHour = 3;
 
+    /**
+     * Sign in with Apple: the accepted audiences of Apple's identity tokens, i.e. the app's bundle ids (the first one
+     * is also the client id for revoking). Cask & Label: ['be.webweaver.apps.caskandlabel.ios'].
+     *
+     * @var list<string>
+     */
+    public array $appleAudiences = [];
+
+    /** The Apple Developer team id and the id of its Sign in with Apple key, for revoking at account deletion. */
+    public string $appleTeamId = '';
+    public string $appleKeyId  = '';
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 

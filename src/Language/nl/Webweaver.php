@@ -7,6 +7,7 @@ return [
     'rate_limited'          => 'Te veel verzoeken. Probeer het straks opnieuw.',
     'invalid_field'         => 'Niet alle velden zijn juist ingevuld.',
     'invalid_json'          => 'Het verzoek kon niet gelezen worden.',
+    'sign_in_failed'        => 'Aanmelden is niet gelukt. Probeer het opnieuw.',
     'invalid_credentials'   => 'Onjuist e-mailadres of wachtwoord.',
     'login_locked'          => 'Te veel pogingen. Probeer het over {minutes} minuten opnieuw.',
     'login_address_limited' => 'Te veel mislukte aanmeldingen vanaf dit netwerk. Probeer het over een uur opnieuw.',

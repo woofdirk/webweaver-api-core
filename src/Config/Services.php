@@ -3,6 +3,8 @@
 namespace Webweaver\Core\Config;
 
 use CodeIgniter\Config\BaseService;
+use Webweaver\Core\Libraries\Auth\AppleRevoker;
+use Webweaver\Core\Libraries\Auth\Jwks;
 use Webweaver\Core\Libraries\Auth\CurrentUser;
 use Webweaver\Core\Libraries\Mail\MailSender;
 use Webweaver\Core\Libraries\Mail\MemoryMailSender;
@@ -29,5 +31,25 @@ class Services extends BaseService
         }
 
         return ENVIRONMENT === 'testing' ? new MemoryMailSender() : new SmtpMailSender();
+    }
+
+    /** Public keys of the sign-in providers (Apple, Google); tests inject one with their own keys. */
+    public static function jwks(bool $getShared = true): Jwks
+    {
+        if ($getShared) {
+            return static::getSharedInstance('jwks');
+        }
+
+        return new Jwks();
+    }
+
+    /** Revokes Sign in with Apple at account deletion; tests inject one with a fake HTTP POST. */
+    public static function appleRevoker(bool $getShared = true): AppleRevoker
+    {
+        if ($getShared) {
+            return static::getSharedInstance('appleRevoker');
+        }
+
+        return new AppleRevoker();
     }
 }

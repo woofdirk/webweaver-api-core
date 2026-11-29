@@ -10,6 +10,7 @@ use CodeIgniter\Router\RouteCollection;
  * ```php
  * $routes->group('v1', static function ($routes) {
  *     \Webweaver\Core\Routes::auth($routes);
+ *     \Webweaver\Core\Routes::apple($routes);
  *     \Webweaver\Core\Routes::system($routes);
  *     // the app's own routes …
  * });
@@ -20,6 +21,7 @@ use CodeIgniter\Router\RouteCollection;
 final class Routes
 {
     private const AUTH = '\Webweaver\Core\Controllers\AuthController::';
+    private const APPLE = '\Webweaver\Core\Controllers\AppleController::';
     private const SYSTEM = '\Webweaver\Core\Controllers\SystemController::';
 
     /** Email and password. Limits as WoofPilot (spec 09). */
@@ -33,6 +35,12 @@ final class Routes
         $routes->post('auth/password/forgot', self::AUTH . 'forgotPassword', ['filter' => 'throttle:5,60']);
         $routes->post('auth/password/reset', self::AUTH . 'resetPassword', ['filter' => 'throttle:10,60']);
         $routes->put('auth/password', self::AUTH . 'changePassword', ['filter' => ['bearerAuth', 'throttle:5,60']]);
+    }
+
+    /** Sign in with Apple (Cask & Label spec 02 §2): 10 per minute per address. */
+    public static function apple(RouteCollection $routes): void
+    {
+        $routes->post('auth/apple', self::APPLE . 'signIn', ['filter' => 'throttle:10,60']);
     }
 
     /** `GET /version` (public) and `POST /system/migrate` (migrate secret). */

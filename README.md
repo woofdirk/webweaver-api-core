@@ -23,7 +23,8 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 | Rate limits per account (after `bearerAuth`) or per address, shared buckets, `Retry-After` | ✅ | filter `throttle:<n>,<seconds>[,<bucket>]` |
 | Confirmed address required on data routes | ✅ | filter `verified` |
 | `GET /version`, `POST /system/migrate` (all namespaces, with `X-Migrate-Secret`) | ✅ | `Controllers/SystemController`, filter `migrateAuth` |
-| Sign in with Apple (identity token against Apple's keys; revoking the token at account deletion) | 🔜 | |
+| Sign in with Apple: identity token checked against Apple's keys (RS256, issuer, audience, expiry, nonce), account found by Apple's `sub`, never linked to an email account by address | ✅ | `Controllers/AppleController`, `Libraries/Auth/AppleSignIn`, `IdTokenVerifier`, `Jwks`, `Jwt` |
+| Revoking Sign in with Apple (code → token → revoke, client secret signed ES256 with the team's .p8 key) | ✅ library, 🔜 called by account deletion | `Libraries/Auth/AppleRevoker` |
 | Sign in with Google | 🔜 | |
 | Account deletion in the background (as WoofPilot's `AccountDeletion`), with a hook for the app's own data | 🔜 | |
 | Private files with signed links (from WoofPilot's `ClipStore`) | 🔜 | |
@@ -42,6 +43,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
    ```php
    $routes->group('v1', static function ($routes) {
        \Webweaver\Core\Routes::auth($routes);
+       \Webweaver\Core\Routes::apple($routes);
        \Webweaver\Core\Routes::system($routes);
        // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
    });
@@ -51,8 +53,11 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 3. **Config:** `app/Config/WebweaverCore.php` with `class WebweaverCore extends \Webweaver\Core\Config\WebweaverCore`
    and the app's values (`appName`, `supportEmail`, `mailAccent`, `mailLogo`, `sessionIdleDays`, …), or per value in
    `.env` (`webweavercore.sessionIdleDays = 180`). In `Config\App`: `supportedLocales = ['en', 'nl']`.
+   Sign in with Apple: `appleAudiences` (the bundle ids), `appleTeamId` and `appleKeyId` (for revoking).
 4. **`.env`** (copied with `scp`, never over FTP, never in git): `AUTH_PASSWORD_PEPPER` (long and random, never to
-   change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP).
+   change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP), and
+   `APPLE_SIGNIN_KEY_FILE`: the path of the Sign in with Apple key (.p8, made by the team's Account Holder), outside
+   the web folder.
 5. **Migrations:** the core's tables are in its own namespace. `POST /system/migrate` (or `php spark migrate --all`)
    runs the core's and the app's.
 6. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
@@ -75,7 +80,8 @@ docker compose run --rm app composer install
 docker compose run --rm app vendor/bin/phpunit
 ```
 
-The tests run on CodeIgniter's own app folder in `vendor/`, with the core's routes under `/v1`. Each test starts from
+The tests run on CodeIgniter's own app folder in `vendor/`, with the core's routes under `/v1`. Sign-in tests use
+keys they make themselves (`tests/Support/TestKeys`) and fake HTTP: they never call Apple or Google. Each test starts from
 empty tables; the migrations run once per run. Rate limits are off in tests, except in a test that turns them on
 (`throttleInTests`).
 

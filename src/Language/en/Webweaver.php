@@ -7,6 +7,7 @@ return [
     'rate_limited'          => 'Too many requests. Please try again shortly.',
     'invalid_field'         => 'Some fields are not filled in correctly.',
     'invalid_json'          => 'The request could not be read.',
+    'sign_in_failed'        => "Signing in didn't work. Please try again.",
     'invalid_credentials'   => 'Invalid email or password.',
     'login_locked'          => 'Too many attempts. Try again in {minutes} minutes.',
     'login_address_limited' => 'Too many failed sign-ins from this network. Try again in an hour.',
