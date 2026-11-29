@@ -24,7 +24,7 @@ class AccountDeletion
     private const LOCK = 'webweaver-account-deletion';
 
     /** The core's own tables with a `user_id`, deepest first; `users` goes last. */
-    private const CORE_TABLES = ['auth_codes', 'user_identities', 'auth_tokens'];
+    private const CORE_TABLES = ['sync_tombstones', 'auth_codes', 'user_identities', 'auth_tokens'];
 
     private BaseConnection $db;
     private WebweaverCore $config;

@@ -99,6 +99,11 @@ class WebweaverCore extends BaseConfig
     /** @var list<string> content types accepted, by the file's content */
     public array $fileTypes = ['image/jpeg'];
 
+    // Sync (Cask & Label spec 03): delete markers are kept this many days (a device away longer restores instead), and
+    // the changes feed hands out only changes at least this many seconds old.
+    public int $tombstoneDays = 180;
+    public int $settleSeconds = 2;
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 
