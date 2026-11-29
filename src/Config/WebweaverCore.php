@@ -64,6 +64,15 @@ class WebweaverCore extends BaseConfig
     public string $appleTeamId = '';
     public string $appleKeyId  = '';
 
+    /**
+     * Sign in with Google: the accepted audiences of Google's ID tokens. With Android's Credential Manager that's the
+     * web client id the app passes as `serverClientId` (not the Android client id); add the iOS client id when iOS
+     * gets Google sign-in.
+     *
+     * @var list<string>
+     */
+    public array $googleAudiences = [];
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 

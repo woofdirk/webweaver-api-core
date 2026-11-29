@@ -2,9 +2,11 @@
 
 namespace Webweaver\Core\Controllers;
 
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\HTTP\ResponseInterface;
 use Webweaver\Core\Libraries\Auth\AuthCodes;
 use Webweaver\Core\Libraries\Auth\CommonPasswords;
+use Webweaver\Core\Libraries\Auth\Identities;
 use Webweaver\Core\Libraries\Auth\LoginGuard;
 use Webweaver\Core\Libraries\Auth\PasswordHasher;
 use Webweaver\Core\Libraries\Auth\Sessions;
@@ -13,8 +15,8 @@ use Webweaver\Core\Libraries\Mail\AccountMail;
 
 /**
  * Email and password: register, sign in and out, confirm the address, forgot and change the password. From
- * WoofPilot's AuthController, with the core's error shape. Sign in with Apple and Google: AppleController,
- * GoogleController (🔜).
+ * WoofPilot's AuthController, with the core's error shape. Sign in with Apple and Google: AppleController and
+ * GoogleController, through signInWithIdentity().
  */
 class AuthController extends ApiController
 {
@@ -185,6 +187,40 @@ class AuthController extends ApiController
         }
 
         return $this->json(['changed' => true]);
+    }
+
+    /**
+     * Signs in with an identity from Apple or Google whose token was already checked: finds the account by the
+     * provider's user id (`sub`), or makes one without email or password that counts as confirmed. Never links to an
+     * existing account by email address: a matching address must not take over an account. `isNew` tells the app to
+     * make its profile.
+     */
+    protected function signInWithIdentity(string $provider, array $claims): ResponseInterface
+    {
+        $identities = new Identities();
+        $subject    = (string) $claims['sub'];
+        $user       = $identities->findUser($provider, $subject);
+        $isNew      = $user === null;
+        if ($isNew) {
+            $db = db_connect();
+            try {
+                $db->transException(true)->transStart();
+                $user = (new Users())->create(null, null, $this->locale(), true);
+                $identities->link((int) $user['id'], $provider, $subject, isset($claims['email']) ? (string) $claims['email'] : null);
+                $db->transComplete();
+            } catch (DatabaseException) {
+                // Two sign-ins at once for the same new identity: the other one made the account.
+                $user  = $identities->findUser($provider, $subject);
+                $isNew = false;
+                if ($user === null) {
+                    return $this->fail(500, 'server_error', null, ['id' => $provider . '-link']);
+                }
+            } finally {
+                $db->transException(false);
+            }
+        }
+
+        return $this->signedIn($user, 200, ['isNew' => $isNew]);
     }
 
     /** `{user, token, expiresAt}` for a new session of [user]. */

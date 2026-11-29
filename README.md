@@ -25,7 +25,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 | `GET /version`, `POST /system/migrate` (all namespaces, with `X-Migrate-Secret`) | ✅ | `Controllers/SystemController`, filter `migrateAuth` |
 | Sign in with Apple: identity token checked against Apple's keys (RS256, issuer, audience, expiry, nonce), account found by Apple's `sub`, never linked to an email account by address | ✅ | `Controllers/AppleController`, `Libraries/Auth/AppleSignIn`, `IdTokenVerifier`, `Jwks`, `Jwt` |
 | Revoking Sign in with Apple (code → token → revoke, client secret signed ES256 with the team's .p8 key) | ✅ library, 🔜 called by account deletion | `Libraries/Auth/AppleRevoker` |
-| Sign in with Google | 🔜 | |
+| Sign in with Google: ID token checked against Google's keys (both issuer forms, audience = the web client id used as `serverClientId`, expiry, nonce), account found by Google's `sub` | ✅ | `Controllers/GoogleController`, `Libraries/Auth/GoogleSignIn` |
 | Account deletion in the background (as WoofPilot's `AccountDeletion`), with a hook for the app's own data | 🔜 | |
 | Private files with signed links (from WoofPilot's `ClipStore`) | 🔜 | |
 | Sync helpers: create or update by id, `editedAt` ordering, delete markers, changes since, ETags | 🔜 | |
@@ -44,6 +44,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
    $routes->group('v1', static function ($routes) {
        \Webweaver\Core\Routes::auth($routes);
        \Webweaver\Core\Routes::apple($routes);
+       \Webweaver\Core\Routes::google($routes);
        \Webweaver\Core\Routes::system($routes);
        // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
    });
@@ -53,7 +54,8 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 3. **Config:** `app/Config/WebweaverCore.php` with `class WebweaverCore extends \Webweaver\Core\Config\WebweaverCore`
    and the app's values (`appName`, `supportEmail`, `mailAccent`, `mailLogo`, `sessionIdleDays`, …), or per value in
    `.env` (`webweavercore.sessionIdleDays = 180`). In `Config\App`: `supportedLocales = ['en', 'nl']`.
-   Sign in with Apple: `appleAudiences` (the bundle ids), `appleTeamId` and `appleKeyId` (for revoking).
+   Sign in with Apple: `appleAudiences` (the bundle ids), `appleTeamId` and `appleKeyId` (for revoking). Sign in with
+   Google: `googleAudiences` (the **web** client id the Android app passes to Credential Manager as `serverClientId`).
 4. **`.env`** (copied with `scp`, never over FTP, never in git): `AUTH_PASSWORD_PEPPER` (long and random, never to
    change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP), and
    `APPLE_SIGNIN_KEY_FILE`: the path of the Sign in with Apple key (.p8, made by the team's Account Holder), outside
