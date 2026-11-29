@@ -25,13 +25,18 @@ final class SystemTest extends CoreTestCase
         config('WebweaverCore')->throttleInTests = true;
         cache()->clean();
         try {
-            for ($i = 0; $i < 60; $i++) {
-                $this->api('GET', 'version')->assertStatus(200);
+            // "Forgot password" allows 5 per minute: the bucket refills one request every 12 s, so the 6th is
+            // refused however slow the run. (With 60 per minute, one refill a second made this test flaky.)
+            for ($i = 0; $i < 5; $i++) {
+                $this->api('POST', 'auth/password/forgot', ['email' => 'nobody@example.com'])->assertStatus(202);
             }
-            $limited = $this->api('GET', 'version');
-        $limited->assertStatus(429);
+            $limited = $this->api('POST', 'auth/password/forgot', ['email' => 'nobody@example.com']);
+            $limited->assertStatus(429);
             $this->assertSame('rate_limited', $this->body($limited)['error']);
             $this->assertGreaterThan(0, (int) $limited->response()->getHeaderLine('Retry-After'));
+
+            // Another route has its own bucket.
+            $this->api('GET', 'version')->assertStatus(200);
         } finally {
             config('WebweaverCore')->throttleInTests = false;
             cache()->clean();
