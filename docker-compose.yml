@@ -1,0 +1,30 @@
+# Runs the tests against MySQL 8.0, as on the shared host:
+#   docker compose run --rm app composer install
+#   docker compose run --rm app vendor/bin/phpunit
+services:
+  app:
+    build: .
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /tmp
+      COMPOSER_CACHE_DIR: /tmp/composer-cache
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: core_test
+      MYSQL_USER: core
+      MYSQL_PASSWORD: core_test_password
+      MYSQL_ROOT_PASSWORD: root_test_password
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_test_password"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

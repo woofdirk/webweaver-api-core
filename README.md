@@ -1,0 +1,87 @@
+# webweaver-api-core
+
+The shared server core of the Webweaver apps: one Composer package for CodeIgniter 4, used by **one instance per
+app** on the shared host, each with its own database. First app: Cask & Label
+(`https://cask-and-label-api.webweaver.be/v1`). Much of it comes from the WoofPilot server.
+
+Plan and decisions: `Dropbox/Woofpilot/decisions/2026-11-28-webweaver-api-plan.md` (section 7). API rules for Cask &
+Label: `cask-and-label-android/docs/spec/02-api.md`.
+
+**Legend:** ✅ built · 🔜 planned.
+
+## What's in it
+
+| Part | State | Where |
+|---|---|---|
+| Accounts: email + password (register, sign in/out, confirm the address, forgot, reset, change) | ✅ | `Controllers/AuthController`, `Libraries/Auth/Users` |
+| Sessions: opaque tokens (SHA-256 hash only), valid `sessionIdleDays` without use | ✅ | `Libraries/Auth/Sessions`, filter `bearerAuth` |
+| Passwords: Argon2id with a server-side pepper; minimum length; 142 528 common ones refused | ✅ | `Libraries/Auth/PasswordHasher`, `CommonPasswords`, `src/Data/` |
+| Password guessing: lock per email (5 in 15 min → 15, 30, 60 … min), limit per address, alert in the log, one mail to the owner | ✅ | `Libraries/Auth/LoginGuard` |
+| One-time codes by mail (8 symbols, 30 min, 5 tries, 3 per hour) | ✅ | `Libraries/Auth/AuthCodes` |
+| Mail: SMTP from `.env`, a neutral HTML layout with the app's name, colour and logo, texts in EN and NL | ✅ | `Libraries/Mail/`, `Views/mail/account.php`, `Language/*/WebweaverMail.php` |
+| Errors in one shape: `{"error": "<code>", "message": "<asked language>", "fields"?}`; language from `Accept-Language` | ✅ | `Libraries/Http/ApiError`, `Locale`, `Language/*/Webweaver.php` |
+| Rate limits per account (after `bearerAuth`) or per address, shared buckets, `Retry-After` | ✅ | filter `throttle:<n>,<seconds>[,<bucket>]` |
+| Confirmed address required on data routes | ✅ | filter `verified` |
+| `GET /version`, `POST /system/migrate` (all namespaces, with `X-Migrate-Secret`) | ✅ | `Controllers/SystemController`, filter `migrateAuth` |
+| Sign in with Apple (identity token against Apple's keys; revoking the token at account deletion) | 🔜 | |
+| Sign in with Google | 🔜 | |
+| Account deletion in the background (as WoofPilot's `AccountDeletion`), with a hook for the app's own data | 🔜 | |
+| Private files with signed links (from WoofPilot's `ClipStore`) | 🔜 | |
+| Sync helpers: create or update by id, `editedAt` ordering, delete markers, changes since, ETags | 🔜 | |
+| Premium: App Store and Google Play subscriptions, trial month | 🔜 | |
+| Nightly backup command, test helpers for apps (two-group fixtures, contract check, route-guard test) | 🔜 | |
+
+## Using it in an app
+
+1. **Require it** (private Git repository, version tags):
+   ```json
+   "repositories": [{ "type": "vcs", "url": "git@github.com:…/webweaver-api-core.git" }],
+   "require": { "webweaver/api-core": "^0.1" }
+   ```
+2. **Routes:** the app adds the core's routes itself, inside its own `/v1` group (`app/Config/Routes.php`):
+   ```php
+   $routes->group('v1', static function ($routes) {
+       \Webweaver\Core\Routes::auth($routes);
+       \Webweaver\Core\Routes::system($routes);
+       // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
+   });
+   ```
+   The filter aliases (`bearerAuth`, `verified`, `throttle`, `migrateAuth`) and the services (`currentUser`,
+   `mailSender`) come in by CodeIgniter's module discovery; nothing to register.
+3. **Config:** `app/Config/WebweaverCore.php` with `class WebweaverCore extends \Webweaver\Core\Config\WebweaverCore`
+   and the app's values (`appName`, `supportEmail`, `mailAccent`, `mailLogo`, `sessionIdleDays`, …), or per value in
+   `.env` (`webweavercore.sessionIdleDays = 180`). In `Config\App`: `supportedLocales = ['en', 'nl']`.
+4. **`.env`** (copied with `scp`, never over FTP, never in git): `AUTH_PASSWORD_PEPPER` (long and random, never to
+   change: it's in every password hash and code), `SYSTEM_MIGRATE_TOKEN`, the database and `email.*` (SMTP).
+5. **Migrations:** the core's tables are in its own namespace. `POST /system/migrate` (or `php spark migrate --all`)
+   runs the core's and the app's.
+6. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
+   merges the files.
+7. **Controllers** of the app extend `Webweaver\Core\Controllers\ApiController` (`input()`, `json()`, `fail()`,
+   `invalid()`), and read the caller from `service('currentUser')`.
+
+## Tables
+
+`users` (internal number + `public_id` UUID; email and password optional for Apple and Google accounts),
+`user_identities` (Apple or Google `sub` per account), `auth_tokens`, `login_attempts`, `login_locks`, `auth_codes`.
+Shapes as WoofPilot's, so WoofPilot can move onto the core later.
+
+## Tests
+
+Against MySQL 8.0 in Docker, as on the host (PHP 8.3):
+
+```bash
+docker compose run --rm app composer install
+docker compose run --rm app vendor/bin/phpunit
+```
+
+The tests run on CodeIgniter's own app folder in `vendor/`, with the core's routes under `/v1`. Each test starts from
+empty tables; the migrations run once per run. Rate limits are off in tests, except in a test that turns them on
+(`throttleInTests`).
+
+Differences from WoofPilot, on purpose:
+- the error shape (code plus message), and times as ISO 8601 with milliseconds;
+- a password reset checks the new password before it uses up the code;
+- the language is negotiated per request by the core (CodeIgniter's shared negotiator stays bound to the first
+  request of a process);
+- rate limits per account as well as per address.

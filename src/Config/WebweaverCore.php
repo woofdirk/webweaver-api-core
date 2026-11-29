@@ -1,0 +1,75 @@
+<?php
+
+namespace Webweaver\Core\Config;
+
+use CodeIgniter\Config\BaseConfig;
+
+/**
+ * Settings of the shared core. An app overrides them with its own `Config\WebweaverCore` that extends this class,
+ * or per value in `.env` (`webweavercore.sessionIdleDays = 180`). Defaults are WoofPilot's values.
+ */
+class WebweaverCore extends BaseConfig
+{
+    /** The app's name, in mails ("{app}") and logs. */
+    public string $appName = 'Webweaver';
+
+    /** Shown in mails ("Questions? …"). Empty: no support line. */
+    public string $supportEmail = '';
+
+    /** Accent colour of the mail layout (code box, links). */
+    public string $mailAccent = '#8A4B12';
+
+    /** Absolute path to a square PNG shown at the top of each mail, or null for none. */
+    public ?string $mailLogo = null;
+
+    /** The app server's own version, answered by GET /version. The deployed commit comes from app/BUILD. */
+    public string $serverVersion = '0.1';
+
+    /**
+     * A session ends after this many days without use: each use moves its end to this many days from now, at most
+     * once a day. WoofPilot: 30. Cask & Label: 180 (decided 29 Nov 2026).
+     */
+    public int $sessionIdleDays = 30;
+
+    // Protection against password guessing (WoofPilot spec 12 §2). Per account: this many failed sign-ins within the
+    // window lock that email; each further lock within 24 h doubles, up to the maximum.
+    public int $lockAfterFailures    = 5;
+    public int $failureWindowMinutes = 15;
+    public int $firstLockMinutes     = 15;
+    public int $maxLockMinutes       = 1440;
+
+    /** Per client address: failed sign-ins per hour before it's refused (one machine, many accounts). */
+    public int $ipFailuresPerHour = 50;
+
+    /** Failed sign-ins per hour across all accounts that raise an alert in the log. */
+    public int $globalAlertPerHour = 100;
+
+    /** How long sign-in attempts are kept for monitoring. */
+    public int $loginAttemptsKeepDays = 30;
+
+    // One-time codes by mail: verifying the address, resetting the password.
+    public int $codeValidMinutes = 30;
+    public int $codeMaxAttempts  = 5;
+    public int $codeSendsPerHour = 3;
+
+    /** Shortest password accepted. */
+    public int $passwordMinLength = 10;
+
+    /**
+     * Rate limits are skipped in the testing environment unless this is true (a test that checks a limit turns it
+     * on for itself).
+     */
+    public bool $throttleInTests = false;
+
+    /** "<short hash>[+dirty] <UTC ISO time>" from app/BUILD (written by the deploy script), or null. */
+    public function buildStamp(): ?array
+    {
+        $file = APPPATH . 'BUILD';
+        if (! is_file($file)) {
+            return null;
+        }
+        $parts = preg_split('/\s+/', trim((string) file_get_contents($file)), 2);
+
+        return ['build' => $parts[0] ?? 'dev', 'deployedAt' => $parts[1] ?? null];
+    }
+}
