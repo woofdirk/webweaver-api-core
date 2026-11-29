@@ -73,6 +73,21 @@ class WebweaverCore extends BaseConfig
      */
     public array $googleAudiences = [];
 
+    /**
+     * The app's own data of a deleted account, removed before the core's tables: class names implementing
+     * `Libraries\Account\AccountDataEraser`, deepest data first.
+     *
+     * @var list<class-string>
+     */
+    public array $accountDataErasers = [];
+
+    // Deleting an account in the background: seconds per cron pass and in the request that starts it, rows per
+    // batch, and after how many hours an unfinished job is logged as an alert. WoofPilot's values.
+    public int $deletionPassSeconds    = 15;
+    public int $deletionRequestSeconds = 2;
+    public int $deletionBatchRows      = 1000;
+    public int $deletionSlowHours      = 24;
+
     /** Shortest password accepted. */
     public int $passwordMinLength = 10;
 

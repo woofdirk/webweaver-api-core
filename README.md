@@ -24,9 +24,10 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
 | Confirmed address required on data routes | ✅ | filter `verified` |
 | `GET /version`, `POST /system/migrate` (all namespaces, with `X-Migrate-Secret`) | ✅ | `Controllers/SystemController`, filter `migrateAuth` |
 | Sign in with Apple: identity token checked against Apple's keys (RS256, issuer, audience, expiry, nonce), account found by Apple's `sub`, never linked to an email account by address | ✅ | `Controllers/AppleController`, `Libraries/Auth/AppleSignIn`, `IdTokenVerifier`, `Jwks`, `Jwt` |
-| Revoking Sign in with Apple (code → token → revoke, client secret signed ES256 with the team's .p8 key) | ✅ library, 🔜 called by account deletion | `Libraries/Auth/AppleRevoker` |
+| Revoking Sign in with Apple (code → token → revoke, client secret signed ES256 with the team's .p8 key), called by account deletion | ✅ | `Libraries/Auth/AppleRevoker` |
 | Sign in with Google: ID token checked against Google's keys (both issuer forms, audience = the web client id used as `serverClientId`, expiry, nonce), account found by Google's `sub` | ✅ | `Controllers/GoogleController`, `Libraries/Auth/GoogleSignIn` |
-| Account deletion in the background (as WoofPilot's `AccountDeletion`), with a hook for the app's own data | 🔜 | |
+| `DELETE /account`: proof by password or a fresh Apple/Google sign-in; at once: sessions end, email and Apple/Google links go, a job is queued; then in batches (2 s in the request, the rest from the cron): the app's data through its erasers, the core's tables, the account row; "deleted" mail to a confirmed address; alert for a job late after 24 h | ✅ | `Controllers/AccountController`, `Libraries/Account/`, `php spark webweaver:deletions` |
+| Deleting an account from a web page (for people without the app) | 🔜 if an app needs it (WoofPilot has one) | |
 | Private files with signed links (from WoofPilot's `ClipStore`) | 🔜 | |
 | Sync helpers: create or update by id, `editedAt` ordering, delete markers, changes since, ETags | 🔜 | |
 | Premium: App Store and Google Play subscriptions, trial month | 🔜 | |
@@ -45,6 +46,7 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
        \Webweaver\Core\Routes::auth($routes);
        \Webweaver\Core\Routes::apple($routes);
        \Webweaver\Core\Routes::google($routes);
+       \Webweaver\Core\Routes::account($routes);
        \Webweaver\Core\Routes::system($routes);
        // the app's own routes, e.g. with ['filter' => ['bearerAuth', 'verified', 'throttle:120,60,writes']]
    });
@@ -62,15 +64,19 @@ Label: `cask-and-label-android/docs/spec/02-api.md`.
    the web folder.
 5. **Migrations:** the core's tables are in its own namespace. `POST /system/migrate` (or `php spark migrate --all`)
    runs the core's and the app's.
-6. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
+6. **Deleting accounts:** the app lists its own data in `accountDataErasers`: classes implementing
+   `Libraries\Account\AccountDataEraser`, which delete one batch per call (deepest data first) and apply the app's
+   rules as they go. The host's crontab runs `php spark webweaver:deletions` every 5 minutes.
+7. **Messages:** the app adds its own error codes in its own `app/Language/<locale>/Webweaver.php`; CodeIgniter
    merges the files.
-7. **Controllers** of the app extend `Webweaver\Core\Controllers\ApiController` (`input()`, `json()`, `fail()`,
+8. **Controllers** of the app extend `Webweaver\Core\Controllers\ApiController` (`input()`, `json()`, `fail()`,
    `invalid()`), and read the caller from `service('currentUser')`.
 
 ## Tables
 
 `users` (internal number + `public_id` UUID; email and password optional for Apple and Google accounts),
-`user_identities` (Apple or Google `sub` per account), `auth_tokens`, `login_attempts`, `login_locks`, `auth_codes`.
+`user_identities` (Apple or Google `sub` per account), `auth_tokens`, `login_attempts`, `login_locks`, `auth_codes`,
+`account_deletions` (one job per deleted account; once finished, only counts stay).
 Shapes as WoofPilot's, so WoofPilot can move onto the core later.
 
 ## Tests

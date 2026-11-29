@@ -12,6 +12,7 @@ use CodeIgniter\Router\RouteCollection;
  *     \Webweaver\Core\Routes::auth($routes);
  *     \Webweaver\Core\Routes::apple($routes);
  *     \Webweaver\Core\Routes::google($routes);
+ *     \Webweaver\Core\Routes::account($routes);
  *     \Webweaver\Core\Routes::system($routes);
  *     // the app's own routes …
  * });
@@ -24,6 +25,7 @@ final class Routes
     private const AUTH = '\Webweaver\Core\Controllers\AuthController::';
     private const APPLE = '\Webweaver\Core\Controllers\AppleController::';
     private const GOOGLE = '\Webweaver\Core\Controllers\GoogleController::';
+    private const ACCOUNT = '\Webweaver\Core\Controllers\AccountController::';
     private const SYSTEM = '\Webweaver\Core\Controllers\SystemController::';
 
     /** Email and password. Limits as WoofPilot (spec 09). */
@@ -49,6 +51,12 @@ final class Routes
     public static function google(RouteCollection $routes): void
     {
         $routes->post('auth/google', self::GOOGLE . 'signIn', ['filter' => 'throttle:10,60']);
+    }
+
+    /** `DELETE /account` (no confirmed address needed: deleting must always be possible). 5 per minute. */
+    public static function account(RouteCollection $routes): void
+    {
+        $routes->delete('account', self::ACCOUNT . 'delete', ['filter' => ['bearerAuth', 'throttle:5,60']]);
     }
 
     /** `GET /version` (public) and `POST /system/migrate` (migrate secret). */
