@@ -25,7 +25,8 @@ class SystemController extends ApiController
     {
         $runner = service('migrations');
         $runner->setNamespace(null);
-        $before = array_map(static fn ($row) => $row->version, $runner->getHistory());
+        // All groups: one database per app, and tests run on the `tests` group rather than `default`.
+        $before = array_map(static fn ($row) => $row->version, $runner->getHistory(''));
         try {
             $runner->latest();
         } catch (\Throwable $e) {
@@ -33,7 +34,7 @@ class SystemController extends ApiController
 
             return $this->fail(500, 'migrate_failed');
         }
-        $ran = array_values(array_diff(array_map(static fn ($row) => $row->version, $runner->getHistory()), $before));
+        $ran = array_values(array_diff(array_map(static fn ($row) => $row->version, $runner->getHistory('')), $before));
 
         return $this->json(['ran' => $ran]);
     }

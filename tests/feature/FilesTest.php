@@ -169,4 +169,29 @@ final class FilesTest extends CoreTestCase
             $this->assertFileDoesNotExist($this->root . '/' . substr($id, 0, 2) . '/' . $id);
         }
     }
+
+    /** A released file outlives its owner's account, stays readable by link, and can't be taken over; the app deletes it. */
+    public function testAReleasedFileStaysAfterTheAccount(): void
+    {
+        $user  = $this->user();
+        $store = new FileStore();
+        [$kept, $gone] = [Uuid::v4(), Uuid::v4()];
+        $store->put($kept, $user['id'], $this->jpeg(), 'image/jpeg');
+        $store->put($gone, $user['id'], $this->jpeg(), 'image/jpeg');
+
+        $this->assertTrue($store->release($kept));
+        $this->assertFalse($store->release(Uuid::v4()));
+        $this->api('DELETE', 'account', ['password' => 'cask and label 2026 lasanta'], $user['token'])->assertStatus(202);
+
+        $this->assertSame(0, db_connect()->table('users')->countAllResults());
+        $this->assertNull($store->find($gone));
+        $this->assertNull($store->find($kept)['user_id']);
+        $this->fetch($store->signedUrl($kept)['url'])->assertStatus(200);
+
+        $other = $this->user('other@example.com');
+        $this->assertSame('id_taken', $store->put($kept, $other['id'], $this->jpeg(), 'image/jpeg')['error']);
+
+        $this->assertTrue($store->delete($kept));
+        $this->assertFileDoesNotExist($this->root . '/' . substr($kept, 0, 2) . '/' . $kept);
+    }
 }

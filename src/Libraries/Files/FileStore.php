@@ -32,7 +32,7 @@ class FileStore
             return ['error' => 'invalid_field', 'sha256' => null];
         }
         $existing = $this->find($fileId);
-        if ($existing !== null && (int) $existing['user_id'] !== $userId) {
+        if ($existing !== null && ($existing['user_id'] === null || (int) $existing['user_id'] !== $userId)) {
             return ['error' => 'id_taken', 'sha256' => null];
         }
 
@@ -89,7 +89,22 @@ class FileStore
         return true;
     }
 
-    /** For account deletion: up to [limit] files of [userId] (disk and rows); how many went. */
+    /**
+     * The file stays when its owner's account is deleted: the app keeps it for others and deletes it itself once nobody
+     * needs it. A released file has no owner, so nobody can replace it with `put`. True when there was one.
+     */
+    public function release(string $fileId): bool
+    {
+        $row = $this->find($fileId);
+        if ($row === null) {
+            return false;
+        }
+        $this->db->table('files')->where('id', $row['id'])->update(['user_id' => null]);
+
+        return true;
+    }
+
+    /** For account deletion: up to [limit] files of [userId] (disk and rows); released files aren't theirs any more. */
     public function deleteUserBatch(int $userId, int $limit): int
     {
         $rows = $this->db->table('files')->select('id, public_id')->where('user_id', $userId)->limit($limit)->get()->getResultArray();

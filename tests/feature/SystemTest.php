@@ -20,6 +20,19 @@ final class SystemTest extends CoreTestCase
         $this->assertSame([], $this->body($response)['ran']);
     }
 
+    /** The answer lists what ran, also on the `tests` database group (the history used to be read for `default` only). */
+    public function testMigrateListsWhatRan(): void
+    {
+        // Undo the newest core migration by hand, as on a host that doesn't have it yet (migrations aren't autoloaded).
+        require_once __DIR__ . '/../../src/Database/Migrations/2026-11-30-400000_FilesKeptWithoutOwner.php';
+        (new \Webweaver\Core\Database\Migrations\FilesKeptWithoutOwner(\Config\Database::forge('tests')))->down();
+        db_connect()->table('migrations')->where('version', '2026-11-30-400000')->delete();
+
+        $response = $this->withHeaders(['X-Migrate-Secret' => 'test-migrate-secret'])->call('POST', 'v1/system/migrate');
+        $response->assertStatus(200);
+        $this->assertSame(['2026-11-30-400000'], $this->body($response)['ran']);
+    }
+
     public function testThrottleLimitsPerRouteWithRetryAfter(): void
     {
         config('WebweaverCore')->throttleInTests = true;

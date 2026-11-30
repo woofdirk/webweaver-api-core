@@ -65,6 +65,9 @@ class SyncTable
 
                 return $result;
             } catch (DatabaseException $e) {
+                // The failed statement leaves the connection's transactions marked failed (strict mode): without this
+                // reset the next try, and any later write on this connection, would roll back without a word.
+                $this->db->resetTransStatus();
                 // Two first writes of the same new id at once: the second one finds the row on its next try.
                 if ($attempt >= 2) {
                     throw $e;

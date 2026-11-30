@@ -194,4 +194,18 @@ final class SyncTest extends CoreTestCase
         $this->api('DELETE', 'account', ['password' => 'cask and label 2026 lasanta'], $token)->assertStatus(202);
         $this->assertSame(0, db_connect()->table('sync_tombstones')->countAllResults());
     }
+
+    /** A write that failed (here: a column that doesn't exist) leaves the connection clean: the next write is stored. */
+    public function testAFailedWriteDoesNotSwallowTheNext(): void
+    {
+        try {
+            $this->notes->put(Uuid::v4(), $this->erik, '2026-11-30 10:00:00.000', ['text' => 'x', 'nope' => 1]);
+            $this->fail('no exception');
+        } catch (\CodeIgniter\Database\Exceptions\DatabaseException) {
+        }
+
+        $id = Uuid::v4();
+        $this->assertSame(SyncTable::CREATED, $this->notes->put($id, $this->erik, '2026-11-30 10:00:00.000', ['text' => 'kept'])['result']);
+        $this->assertSame(1, db_connect()->table('test_notes')->where('id', $id)->countAllResults());
+    }
 }
